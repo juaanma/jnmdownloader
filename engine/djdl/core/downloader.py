@@ -154,6 +154,7 @@ class Job:
     path: str | None = None
     score: float | None = None
     candidates: list[dict[str, Any]] = field(default_factory=list)
+    tried: set[str] = field(default_factory=set)  # candidate URLs already attempted
     stop: str | None = None  # "pause" or "cancel", requested by the user
 
     def public(self) -> dict[str, Any]:
@@ -276,6 +277,9 @@ class Manager:
                 except Exception as e:
                     msg, permanent = friendly(e)
                     log.warning("Job %s intento %d: %s", job.entry["source_id"], attempt + 1, e)
+                    if permanent and job.entry.get("query"):  # matched video unusable: next candidate
+                        self._update(job, status="searching", error=f"{msg}: probando otro candidato")
+                        continue
                     if permanent or attempt == 3:
                         self._update(job, status="error", error=msg, speed=None)
                         return
@@ -286,6 +290,9 @@ class Manager:
                         if job.stop:
                             raise DownloadCancelled()
                         time.sleep(0.1)
+            # only reached when every attempt went to "next candidate"
+            self._update(job, status="review", error="Los mejores candidatos no se pudieron descargar: elegí otro",
+                         speed=None)
         except DownloadCancelled:
             if job.stop == "cancel":
                 self._cleanup_tmp(job)
@@ -304,14 +311,20 @@ class Manager:
             return
 
         if e.get("query") or not e.get("url"):
-            self._update(job, status="searching")
-            result = matcher.match(e, cfg["match_threshold"])
-            job.candidates = result["candidates"][:5]
-            if not result["best"]:
-                self._log_not_found(job)
-                self._update(job, status="review", error="Coincidencia dudosa: revisá los candidatos")
+            if not job.candidates:
+                self._update(job, status="searching")
+                job.candidates = matcher.match(e, cfg["match_threshold"])["candidates"][:5]
+            # best candidate above the threshold not tried yet (a previous one may be age-restricted, private…)
+            nxt = next((c for c in job.candidates if c["score"] >= cfg["match_threshold"] and c["url"] not in job.tried),
+                       None)
+            if not nxt:
+                if not job.tried:
+                    self._log_not_found(job)
+                self._update(job, status="review", error="Coincidencia dudosa: revisá los candidatos" if not job.tried
+                             else "Los mejores candidatos no se pudieron descargar: elegí otro")
                 return
-            e["url"], job.score = result["best"]["url"], result["best"]["score"]
+            job.tried.add(nxt["url"])
+            e["url"], job.score = nxt["url"], nxt["score"]
 
         tmp = config.data_dir() / "tmp"
         tmp.mkdir(exist_ok=True)
@@ -415,8 +428,11 @@ class Manager:
             lines = ["#EXTM3U"]
             for j in sorted(ok, key=lambda j: j.index):
                 pub = j.public()
-                lines += [f"#EXTINF:{int(j.entry.get('duration') or -1)},{pub['artist']} - {pub['title']}",
-                          os.path.relpath(j.path, folder)]
+                try:
+                    rel = os.path.relpath(j.path, folder)
+                except ValueError:  # file on another drive (C: vs D:): only an absolute path works
+                    rel = j.path
+                lines += [f"#EXTINF:{int(j.entry.get('duration') or -1)},{pub['artist']} - {pub['title']}", rel]
             m3u8.write_text("\n".join(lines) + "\n", encoding="utf-8")
         counts: dict[str, int] = {}
         for j in batch.jobs:

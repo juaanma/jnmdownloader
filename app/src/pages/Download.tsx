@@ -3,7 +3,7 @@ import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { open } from "@tauri-apps/plugin-dialog";
 import { AlertTriangle, Download as DownloadIcon, FileText, FolderOpen, Loader2, Music2 } from "lucide-react";
 import { call } from "../engine";
-import { toast, useApp } from "../store";
+import { set, toast, useApp } from "../store";
 import { Button, Card, Field, Page, Select, cx, mmss } from "../ui";
 
 type Preview = { platform: string; kind: string; title: string; uploader: string; thumbnail: string | null; count: number; duration: number };
@@ -84,7 +84,13 @@ export default function DownloadPage({ goQueue }: { goQueue: () => void }) {
   };
 
   const start = async () => {
-    await call("enqueue", { inputs: lines, format: format ?? config?.format, folder });
+    set((s) => ({ resolving: s.resolving + lines.length })); // before the call: the reply events can come first
+    try {
+      await call("enqueue", { inputs: lines, format: format ?? config?.format, folder });
+    } catch (e) {
+      set((s) => ({ resolving: Math.max(0, s.resolving - lines.length) }));
+      return toast((e as Error).message, "error");
+    }
     toast(lines.length === 1 ? "Agregado a la cola" : `${lines.length} links agregados a la cola`, "ok");
     setText("");
     goQueue();

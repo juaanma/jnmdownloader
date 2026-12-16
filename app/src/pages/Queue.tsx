@@ -29,6 +29,7 @@ const speed = (b: number | null) => (b ? `${(b / 1_048_576).toFixed(1)} MB/s` : 
 export default function QueuePage() {
   const order = useApp((s) => s.jobOrder);
   const jobs = useApp((s) => s.jobs);
+  const resolving = useApp((s) => s.resolving);
   const [filter, setFilter] = useState<"all" | "active" | "review" | "error">("all");
   const [reviewing, setReviewing] = useState<string | null>(null);
 
@@ -99,6 +100,12 @@ export default function QueuePage() {
         ))}
       </div>
       <div className="flex flex-col gap-2">
+        {resolving > 0 && (
+          <div className="flex items-center gap-3 rounded-xl border border-dashed border-zinc-300 p-4 text-sm text-zinc-500 dark:border-zinc-700">
+            <Loader2 className="size-4 animate-spin text-accent" />
+            Leyendo {resolving === 1 ? "el link" : `${resolving} links`}… las playlists grandes pueden tardar unos segundos.
+          </div>
+        )}
         {list.map((j) => (
           <JobCard key={j.id} job={j} onReview={() => setReviewing(j.id)} />
         ))}

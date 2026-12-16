@@ -28,7 +28,16 @@ def client() -> spotipy.Spotify:
     cid, secret = os.environ.get("SPOTIPY_CLIENT_ID"), os.environ.get("SPOTIPY_CLIENT_SECRET")
     if not cid or not secret:
         raise RuntimeError("Faltan las credenciales de Spotify: cargalas en Configuración.")
-    return spotipy.Spotify(auth_manager=SpotifyClientCredentials(cid, secret), requests_timeout=20, retries=5)
+    # 429 is NOT retried here: Spotify can answer "retry after 23 h" and spotipy would silently sleep that long
+    return spotipy.Spotify(auth_manager=SpotifyClientCredentials(cid, secret), requests_timeout=20, retries=3,
+                           status_forcelist=(500, 502, 503, 504))
+
+
+def rate_limit_message(e: spotipy.SpotifyException) -> str:
+    wait = int((e.headers or {}).get("Retry-After") or 0)
+    when = f"{wait // 3600} h {wait % 3600 // 60} min" if wait >= 3600 else f"{max(1, wait // 60)} min"
+    return (f"Spotify limitó temporalmente los pedidos de tu app (demasiados en poco tiempo). "
+            f"Probá de nuevo en {when}. Mientras tanto podés usar links de YouTube o búsquedas «Artista - Título».")
 
 
 def save_credentials(client_id: str, client_secret: str) -> None:
@@ -44,6 +53,8 @@ def test_connection() -> dict[str, Any]:
         client().search("daft punk", limit=1, type="track")
         return {"ok": True, "message": "Conexión con Spotify correcta"}
     except spotipy.SpotifyException as e:
+        if e.http_status == 429:
+            return {"ok": False, "message": rate_limit_message(e)}
         return {"ok": False, "message": "Credenciales inválidas" if e.http_status in (400, 401) else str(e)}
     except Exception as e:
         return {"ok": False, "message": str(e)}
@@ -109,7 +120,8 @@ def _enrich(sp: spotipy.Spotify, tracks: list[dict[str, Any]]) -> tuple[dict[str
     return labels, genres
 
 
-def resolve(kind: str, id: str) -> dict[str, Any]:
+def resolve(kind: str, id: str, enrich: bool = True) -> dict[str, Any]:
+    """Tracks behind a Spotify link. enrich=False skips label/genre lookups (preview: fewer API calls)."""
     sp = client()
     try:
         if kind == "track":
@@ -133,13 +145,15 @@ def resolve(kind: str, id: str) -> dict[str, Any]:
         else:
             raise ValueError(f"Tipo de link de Spotify no soportado: {kind}")
     except spotipy.SpotifyException as e:
+        if e.http_status == 429:
+            raise RuntimeError(rate_limit_message(e)) from e
         if e.http_status == 404 and kind == "playlist":
             raise RuntimeError("Spotify no deja leer esta playlist (las playlists editoriales o generadas por "
                                "Spotify están bloqueadas para apps nuevas). Copiá los temas a una playlist tuya.") from e
         if e.http_status in (400, 401):
             raise RuntimeError("Credenciales de Spotify inválidas: revisalas en Configuración.") from e
         raise
-    labels, genres = _enrich(sp, tracks)
+    labels, genres = _enrich(sp, tracks) if enrich else ({}, {})
     entries = [_entry(t, None, labels, genres) for t in tracks]
     thumb = max(images, key=lambda i: i.get("width") or 0)["url"] if images else None
     return {"platform": "spotify", "kind": kind, "id": id, "title": title, "uploader": owner,

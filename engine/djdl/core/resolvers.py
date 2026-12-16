@@ -73,25 +73,27 @@ def _entry(info: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-_cache: dict[str, tuple[float, dict[str, Any]]] = {}
+_cache: dict[tuple[bool, str], tuple[float, dict[str, Any]]] = {}
 
 
-def resolve(text: str) -> dict[str, Any]:
-    """List the tracks behind an input. Cached 10 min so 'preview' then 'download' reads the link once."""
-    hit = _cache.get(text)
-    if hit and time.monotonic() - hit[0] < 600:
-        return copy.deepcopy(hit[1])
-    result = _resolve(text)
-    _cache[text] = (time.monotonic(), result)
+def resolve(text: str, enrich: bool = True) -> dict[str, Any]:
+    """List the tracks behind an input. Cached 10 min so a link is not read again and again
+    (Spotify blocks apps that make too many requests). enrich=False: lighter read, for previews."""
+    for key in ((True, text), (False, text))[: 1 if enrich else 2]:  # a full read also serves a preview
+        hit = _cache.get(key)
+        if hit and time.monotonic() - hit[0] < 600:
+            return copy.deepcopy(hit[1])
+    result = _resolve(text, enrich)
+    _cache[(enrich, text)] = (time.monotonic(), result)
     return copy.deepcopy(result)
 
 
-def _resolve(text: str) -> dict[str, Any]:
+def _resolve(text: str, enrich: bool) -> dict[str, Any]:
     """Full pagination: big playlists are not cut."""
     kind = detect(text)
     if kind["platform"] == "spotify":
         from . import spotify
-        return spotify.resolve(kind["kind"], kind["id"])
+        return spotify.resolve(kind["kind"], kind["id"], enrich)
     if kind["platform"] == "search":
         title = text.strip()
         entry = {"source_id": f"search:{title.lower()}", "url": None, "title": title, "artist": "",
@@ -116,7 +118,7 @@ def _resolve(text: str) -> dict[str, Any]:
 
 def preview(text: str) -> dict[str, Any]:
     """What the UI shows before confirming: cover, name, number of tracks (no full track list)."""
-    r = resolve(text)
+    r = resolve(text.strip(), enrich=False)
     return {k: r[k] for k in ("platform", "kind", "title", "uploader", "thumbnail")} | {
         "count": len(r["entries"]),
         "duration": sum(e["duration"] or 0 for e in r["entries"]),

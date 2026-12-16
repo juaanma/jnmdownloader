@@ -38,6 +38,7 @@ type State = {
   engine: { state: "connecting" } | { state: "ok"; info: EngineInfo } | { state: "error"; message: string };
   jobs: Record<string, Job>;
   jobOrder: string[];
+  resolving: number; // links sent to the queue that are still being read
   tracks: Record<string, Track>;
   analysis: { done: number; total: number; current: string | null } | null;
   analysisLog: { path: string; message: string }[];
@@ -46,7 +47,7 @@ type State = {
 };
 
 let state: State = {
-  engine: { state: "connecting" }, jobs: {}, jobOrder: [], tracks: {}, analysis: null, analysisLog: [],
+  engine: { state: "connecting" }, jobs: {}, jobOrder: [], resolving: 0, tracks: {}, analysis: null, analysisLog: [],
   config: null, toasts: [],
 };
 const subs = new Set<() => void>();
@@ -110,7 +111,12 @@ export function startSync() {
     set((s) => ({ analysis: p.done >= p.total ? null : p, analysisLog: p.done === 0 ? [] : s.analysisLog })),
   );
   on("analysis-error", (e) => set((s) => ({ analysisLog: [...s.analysisLog.slice(-200), e] })));
-  on("enqueue-error", (e) => toast(`${e.input}: ${e.message}`, "error"));
+  const resolved = () => set((s) => ({ resolving: Math.max(0, s.resolving - 1) }));
+  on("batch", resolved);
+  on("enqueue-error", (e) => {
+    resolved();
+    toast(`${e.input}: ${e.message}`, "error");
+  });
   on("batch-done", (b) => {
     const ok = (b.counts.done ?? 0) + (b.counts.skipped ?? 0);
     const bad = (b.counts.error ?? 0) + (b.counts.review ?? 0);
