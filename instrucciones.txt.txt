@@ -1,0 +1,239 @@
+# Proyecto: DJ Music Downloader & Library Analyzer
+
+## Rol y objetivo
+Actuá como un desarrollador senior de Python especializado en audio. Vamos a construir juntos,
+por fases, una aplicación de escritorio para DJs que:
+1. Descargue música individual, álbumes y playlists a partir de links de YouTube, YouTube Music,
+   SoundCloud y Spotify.
+2. Etiquete cada archivo con metadatos completos y carátula.
+3. Analice cada tema (BPM, tonalidad, energía, loudness, calidad real del audio).
+4. Exporte la biblioteca a un TXT (y también CSV/JSON) con todos los datos de cada tema.
+
+Soy DJ y uso Windows (indicá también cómo correrlo en macOS). No soy programador experto:
+explicame brevemente cada paso y cómo ejecutarlo.
+
+## Restricciones importantes (no negociables)
+- NO intentes descargar ni descifrar audio de Spotify ni evadir ningún DRM.
+  De Spotify solo se leen METADATOS mediante la Web API oficial (spotipy, Client Credentials).
+  El audio se busca y descarga de YouTube Music / YouTube con yt-dlp.
+- Las credenciales de la API (Client ID / Secret) van en un archivo `.env`, nunca en el código,
+  y `.env` va en `.gitignore`.
+- La herramienta es para uso personal; agregá un aviso corto en el README sobre respetar
+  los términos de servicio y los derechos de autor.
+
+## Stack técnico
+- Python 3.11+
+- yt-dlp (descarga), ffmpeg (conversión, debe detectarse en el PATH al iniciar y, si falta,
+  mostrar instrucciones claras para instalarlo)
+- spotipy (metadatos de Spotify)
+- ytmusicapi (búsqueda en YouTube Music, preferida sobre YouTube común)
+- rapidfuzz (matching difuso de títulos/artistas)
+- mutagen (tags ID3/FLAC/MP4/AIFF + carátula)
+- librosa y/o essentia (análisis de BPM y tonalidad), numpy, pyloudnorm (LUFS)
+- typer + rich (CLI con barras de progreso)
+- sqlite3 (historial y caché)
+- PySide6 o customtkinter para la GUI (fase posterior)
+- pytest para tests
+Antes de elegir librerías definitivas, verificá que estén mantenidas y que funcionen en Windows;
+si alguna tiene problemas (por ejemplo essentia en Windows), proponé una alternativa.
+Nota: la API de Spotify restringió el endpoint de "audio features" (BPM/tonalidad) para apps nuevas,
+así que el análisis de BPM y tonalidad debe hacerse LOCALMENTE sobre el archivo de audio.
+
+## Funcionalidades
+
+### 1. Entrada y detección de links
+- Aceptar: tema, álbum o playlist de Spotify; video, playlist o canal de YouTube / YouTube Music;
+  tema o set de SoundCloud; o una búsqueda de texto ("Artista - Título").
+- Aceptar también un archivo .txt con un link o búsqueda por línea (descarga en lote).
+- Detectar automáticamente el tipo de link y la plataforma.
+- Playlists con paginación completa (playlists de 500+ temas sin cortarse).
+
+### 2. Matching Spotify → YouTube (lo más importante para que no baje temas equivocados)
+- Buscar primero en YouTube Music y luego en YouTube como respaldo.
+- Puntuar cada candidato combinando:
+  - similitud de título y artista (rapidfuzz),
+  - diferencia de duración (descartar si difiere más de ±5 s; ideal ±2 s),
+  - ISRC si está disponible,
+  - penalizar "live", "cover", "remix", "sped up", "slowed", "nightcore", "karaoke", "8D",
+    "reaction", SALVO que el tema original de Spotify los incluya,
+  - preferir "Official Audio", "Topic" y canales oficiales,
+  - respetar el nombre exacto de la versión (Extended Mix, Original Mix, Radio Edit, VIP, etc.),
+    que para DJs es clave.
+- Umbral de confianza configurable. Si ningún candidato lo supera, no descargar: registrar el tema
+  en `no_encontrados.txt` con los 3 mejores candidatos y su puntaje, para revisarlo a mano.
+- Modo `--interactive` para elegir manualmente entre candidatos.
+
+### 3. Descarga
+- Bajar siempre el mejor stream de audio disponible.
+- Formatos de salida configurables: MP3 320 CBR, AIFF, WAV, FLAC, M4A, o "original sin recodificar"
+  (opus/m4a, la opción que mejor conserva la calidad). Advertir en la documentación que convertir a
+  320/WAV/FLAC no agrega calidad por encima del original.
+- Descargas concurrentes (número de workers configurable, por defecto 3).
+- Reintentos con backoff exponencial y manejo de rate limiting.
+- Reanudar descargas interrumpidas; no volver a bajar lo que ya existe
+  (historial en SQLite por ID de origen + hash del archivo).
+- Detección de duplicados en la carpeta de destino.
+- Plantilla de nombre de archivo configurable, por defecto: `{artist} - {title} ({version}).{ext}`.
+  Limpiar los caracteres inválidos en Windows.
+- Organización de carpetas configurable: por playlist, por artista, por género o plana.
+- Generar opcionalmente un archivo .m3u8 por playlist descargada, en el orden original.
+
+### 4. Etiquetado (tags)
+Escribir en cada archivo: título, artista(s), artista del álbum, álbum, número de pista, año, género,
+sello discográfico, ISRC, carátula en alta resolución (embebida), BPM, tonalidad (en el campo
+estándar, TKEY en ID3) y un comentario con la tonalidad Camelot y la fuente.
+Los tags tienen que leerse bien en Rekordbox, Serato, Traktor y VirtualDJ.
+
+### 5. Análisis de audio (también para música que YA tengo, no solo la descargada)
+Por cada tema calcular:
+- BPM (con detección de errores de mitad/doble: si da 64 en un tema house, corregir a 128;
+  rango de referencia configurable, por ejemplo 70–180),
+- tonalidad en notación estándar (ej: "A minor") y Camelot (ej: "8A"),
+- energía estimada (escala 1–10),
+- loudness integrado en LUFS y pico verdadero,
+- duración, formato, códec, bitrate, sample rate, canales, tamaño,
+- **calidad real**: análisis espectral del corte de frecuencias para detectar "falsos 320 kbps"
+  (por ejemplo, un MP3 320 con corte en 16 kHz). Clasificar como: Lossless / Alta / Media / Baja /
+  Sospechoso de transcodificación.
+- Normalización de volumen opcional (ffmpeg loudnorm), DESACTIVADA por defecto y sin pisar el
+  archivo original.
+- Comando para analizar cualquier carpeta existente y, si quiero, escribir BPM/tonalidad en sus tags.
+- Guardar los resultados en caché (SQLite), para no reanalizar archivos sin cambios.
+
+### 6. Exportación a TXT / CSV / JSON
+- Exportar una carpeta o playlist a TXT legible con un bloque por tema, por ejemplo:
+
+  ```
+  ============================================================
+  #001  Artista - Título (Extended Mix)
+  ------------------------------------------------------------
+  Álbum:      ...            Sello:    ...
+  Año:        ...            Género:   ...
+  BPM:        128.0          Key:      A minor (8A)
+  Energía:    7/10           Loudness: -8.2 LUFS
+  Duración:   6:12           Formato:  MP3 320 kbps / 44.1 kHz
+  Calidad:    Media (corte ~16 kHz, posible transcodificación)
+  ISRC:       ...
+  Fuente:     https://...
+  Archivo:    C:\Musica\...
+  ============================================================
+  ```
+
+- Encabezado con un resumen: total de temas, duración total, rango de BPM, distribución de
+  tonalidades y cantidad de temas por nivel de calidad.
+- Opciones de orden: por BPM, por tonalidad Camelot, por energía, por artista o por orden de playlist.
+- Filtros: rango de BPM, tonalidad o tonalidades compatibles en la rueda Camelot, calidad mínima.
+- Exportar también a CSV (para Excel, separador y codificación UTF-8 con BOM, compatibles con Excel
+  en español) y JSON.
+- Elegir qué campos incluir mediante la configuración.
+
+## 7. Aplicación de escritorio (el producto principal)
+Esto NO es un script de Python con una ventana básica. Quiero una aplicación de escritorio
+profesional, con aspecto de software comercial moderno (estilo Rekordbox, Spotify o Discord),
+que se instale con un instalador y se abra desde un acceso directo como cualquier programa.
+
+**Arquitectura:**
+- Frontend: Tauri 2 + React + TypeScript + Tailwind CSS (podés proponer shadcn/ui o una librería
+  de componentes similar).
+- Backend: el núcleo en Python (descarga, matching, tags, análisis, exportación), empaquetado
+  con PyInstaller como "sidecar" de Tauri y comunicado con el frontend por una API local
+  (FastAPI en localhost con un puerto aleatorio, o stdin/stdout JSON-RPC; elegí y justificá).
+  Progreso en tiempo real por WebSocket o eventos.
+- Si considerás que Electron es mejor opción que Tauri para este caso, explicame por qué antes
+  de cambiarlo.
+
+**Diseño:**
+- Tema oscuro por defecto (con opción de tema claro), tipografía moderna, íconos (lucide),
+  animaciones sutiles y un diseño prolijo y consistente.
+- Barra lateral con las secciones: Descargar, Cola, Biblioteca, Analizar, Exportar, Configuración.
+- **Descargar:** un campo grande para pegar links (con detección automática de la plataforma y
+  vista previa: carátula, nombre y cantidad de temas de la playlist antes de confirmar), arrastrar
+  y soltar un .txt con links, y elegir formato y carpeta.
+- **Cola:** una tarjeta por tema con carátula, progreso, velocidad, estado (buscando, descargando,
+  etiquetando, analizando, listo, error) y botones para pausar, cancelar y reintentar.
+  Para los temas con poca confianza en el matching: un botón "Revisar" que muestre los candidatos
+  con preescucha.
+- **Biblioteca:** una tabla rápida (virtualizada, que aguante 10.000+ temas) con carátula, artista,
+  título, BPM, Key, Camelot, energía, LUFS y calidad (con un badge de color), ordenable y filtrable.
+  Incluir una rueda Camelot interactiva para filtrar los temas compatibles en tonalidad.
+  Doble clic para preescuchar; clic derecho para abrir la carpeta, reanalizar o editar tags.
+- **Exportar:** las opciones del punto 6 con vista previa del TXT antes de guardar.
+- **Configuración:** carpeta de destino, formato, workers, plantilla de nombres, credenciales de
+  Spotify (con un botón "Probar conexión"), un botón para actualizar el motor de descarga (yt-dlp)
+  e idioma (español por defecto).
+- Notificaciones del sistema cuando termina una playlist.
+- La app no debe congelarse nunca: todo el trabajo pesado corre en segundo plano.
+
+**Instalación y distribución:**
+- Instalador para Windows (.exe con NSIS, o .msi) con ícono propio, accesos directos en el
+  escritorio y en el menú Inicio, y desinstalador. Para macOS: un .dmg.
+- ffmpeg y el backend de Python incluidos dentro del instalador: el usuario final no tiene que
+  instalar Python, ffmpeg ni nada más.
+- Sistema de actualización automática de la app (el updater de Tauri) preparado.
+- Diseñá también un ícono y un nombre provisorio para la app (yo después los puedo cambiar).
+
+La CLI se mantiene como herramienta secundaria para pruebas y automatización, usando el
+mismo núcleo.
+
+
+### 8. Configuración
+- `config.yaml` con valores por defecto comentados.
+- `.env.example` con las variables de Spotify y una guía paso a paso en el README para crear la
+  app en el Spotify Developer Dashboard y obtener las credenciales.
+
+### 9. Robustez y calidad de código
+- Arquitectura modular, por ejemplo: djdl/
+core/ (resolvers por plataforma, matcher, downloader, tagger)
+analysis/ (bpm, key, loudness, quality)
+export/ (txt, csv, json)
+storage/ (sqlite: historial y caché)
+cli/
+gui/
+config.py
+tests/
+
+- Type hints, docstrings, logging en archivo (`logs/`) con rotación.
+- Manejo claro de errores: videos privados, bloqueados por región, eliminados, sin conexión,
+  ffmpeg ausente o credenciales inválidas. Nunca cortar una playlist entera por un solo tema fallido.
+- Tests con pytest para el matcher, la conversión a Camelot, la corrección de BPM, la exportación
+  y la limpieza de nombres de archivo.
+- `requirements.txt` (o pyproject.toml), README completo en español con instalación paso a paso
+  en Windows, uso y solución de problemas frecuentes.
+- Comando para actualizar yt-dlp fácilmente (se rompe seguido cuando YouTube cambia).
+
+## Cómo quiero que trabajes
+1. Antes de escribir código, mostrame un plan con la arquitectura, las librerías elegidas
+   (justificadas) y las fases. Esperá mi OK.
+2. Implementá por fases, en este orden:
+   (1) núcleo de descarga de YouTube + tags →
+   (2) metadatos de Spotify + matcher →
+   (3) análisis de audio →
+   (4) exportación TXT/CSV/JSON →
+   (5) pulido de la CLI →
+   (6) GUI →
+   (7) empaquetado en un .exe con PyInstaller.
+3. Al final de cada fase: decime qué comandos correr para probarla, corré los tests
+   y esperá mi confirmación antes de seguir.
+4. Si algo no se puede hacer (por limitaciones técnicas o de la API), decímelo claramente y
+   proponé la mejor alternativa en lugar de inventar una solución.
+
+
+
+## Cómo quiero que trabajes
+1. Antes de escribir código, mostrame el plan: arquitectura, librerías (justificadas), estructura de
+   carpetas del proyecto y fases. Incluí también un boceto de las pantallas principales
+   (descripción o ASCII). Esperá mi OK.
+2. Implementá por fases:
+   (1) esqueleto de la app (Tauri + React + backend Python conectados, la ventana abre con
+       la barra lateral y el tema oscuro) →
+   (2) descarga desde YouTube con la cola visual y el progreso en tiempo real →
+   (3) Spotify + matcher + pantalla de revisión de candidatos →
+   (4) análisis de audio + Biblioteca →
+   (5) exportación TXT/CSV/JSON →
+   (6) configuración y pulido visual →
+   (7) instalador de Windows con ffmpeg incluido y prueba en una PC limpia.
+3. Al final de cada fase: decime exactamente qué comandos correr para verla funcionando,
+   corré los tests y esperá mi confirmación antes de seguir.
+4. Antes de arrancar, verificá qué tengo que instalar en mi PC para desarrollar
+   (Node.js, Rust, Python, etc.) y dame los pasos de instalación en Windows.
+5. Si algo no se puede hacer, decímelo claramente y proponé la mejor alternativa.

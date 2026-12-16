@@ -1,0 +1,34 @@
+[project]
+name = "djdl"
+version = "0.1.0"
+description = "Deckr engine: download, match, tag, analyze and export music for DJs"
+requires-python = ">=3.11"
+dependencies = [
+    "yt-dlp[default]",   # download (YouTube, YouTube Music, SoundCloud…); [default] adds the YouTube JS solver
+    "ytmusicapi",        # YouTube Music search (better matches than plain YouTube)
+    "spotipy",           # Spotify metadata only (official Web API)
+    "rapidfuzz",         # fuzzy title/artist matching
+    "mutagen",           # tags + cover for MP3/AIFF/WAV/FLAC/M4A/Opus
+    "librosa",           # BPM, key, energy
+    "numpy",
+    "pyyaml",
+    "python-dotenv",
+    "typer",             # CLI
+    "rich",
+]
+
+[project.optional-dependencies]
+dev = ["pytest", "pyinstaller"]
+
+[project.scripts]
+djdl = "djdl.cli:app"
+
+[tool.setuptools]
+packages = ["djdl", "djdl.core", "djdl.analysis", "djdl.export", "djdl.storage"]
+
+[tool.setuptools.package-data]
+djdl = ["config.yaml"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

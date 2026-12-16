@@ -1,0 +1,41 @@
+# Configuración por defecto de Deckr.
+# Tus cambios se guardan aparte (en %APPDATA%\Deckr\config.yaml en Windows,
+# ~/Library/Application Support/Deckr/config.yaml en macOS) y pisan estos valores.
+
+# --- Descarga ---
+# Carpeta de destino. Vacío = carpeta Música\Deckr de tu usuario.
+output_dir: ""
+# Formato de salida: mp3 (320 kbps CBR), aiff, wav, flac, m4a u original.
+# "original" guarda el audio tal cual lo da la plataforma (opus/m4a), sin recodificar: es lo que
+# mejor conserva la calidad. Convertir a mp3 320 / wav / flac NO agrega calidad por encima del original.
+format: mp3
+# Descargas simultáneas.
+workers: 3
+# Nombre de archivo. Campos: {artist} {title} {version} {album} {year} {track}
+filename_template: "{artist} - {title} ({version})"
+# Organización de carpetas: playlist, artist, genre o flat (todo junto).
+organize: playlist
+# Crear un .m3u8 por playlist descargada, en el orden original.
+write_m3u8: true
+
+# --- Matching Spotify -> YouTube ---
+# Puntaje mínimo (0-100) para descargar automáticamente. Debajo de esto, el tema queda "para revisar".
+match_threshold: 75
+
+# --- Análisis ---
+# Rango de BPM de referencia para corregir errores de mitad/doble (ej: 64 -> 128).
+bpm_min: 70
+bpm_max: 180
+# Escribir BPM y tonalidad en los tags al analizar música que ya tenías.
+write_analysis_tags: false
+# Normalización de volumen (ffmpeg loudnorm). Desactivada: nunca pisa el original, crea una copia.
+normalize: false
+normalize_target_lufs: -9
+
+# --- Exportación ---
+# Campos del TXT/CSV/JSON, en orden.
+export_fields: [artist, title, version, album, label, year, genre, bpm, key, camelot, energy, lufs, true_peak, duration, format, quality, isrc, source, path]
+
+# --- Interfaz ---
+language: es
+theme: dark
