@@ -115,7 +115,7 @@ export default function DownloadPage({ goQueue }: { goQueue: () => void }) {
     goQueue();
   };
 
-  const needsSpotify = !spotifyOk && lines.some((l) => /spotify/.test(l));
+  const needsSpotify = !spotifyOk && lines.some((l) => /spotify.*playlist/.test(l));
   const info = engine.state === "ok" ? engine.info : null;
 
   return (
@@ -124,7 +124,7 @@ export default function DownloadPage({ goQueue }: { goQueue: () => void }) {
         {info && !info.ffmpeg && (
           <Banner>No se encontró ffmpeg. Instalalo con <code>winget install Gyan.FFmpeg</code> y reiniciá BEATDECK.</Banner>
         )}
-        {needsSpotify && <Banner>Para links de Spotify cargá tus credenciales en Configuración (es gratis, tarda 2 minutos).</Banner>}
+        {needsSpotify && <Banner>Sin credenciales de Spotify se leen hasta 100 temas por playlist. Para playlists más largas cargalas en Configuración (es gratis).</Banner>}
 
         <div
           className={cx(

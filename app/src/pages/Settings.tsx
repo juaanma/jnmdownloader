@@ -154,10 +154,10 @@ function SpotifySection() {
     }
   };
   return (
-    <Section title="Spotify (solo metadatos)">
+    <Section title="Spotify (opcional)">
       <p className="-mt-2 text-sm text-zinc-500">
-        BEATDECK lee nombres, ISRC, sellos y carátulas de Spotify con su API oficial y baja el audio de YouTube Music. Necesitás
-        una app gratuita de Spotify for Developers.{" "}
+        Los links de Spotify funcionan sin configurar nada. Con una app gratuita de Spotify for Developers se suman ISRC,
+        sello y género a los tags, y se leen playlists de más de 100 temas.{" "}
         <button className="inline-flex items-center gap-1 text-accent hover:underline" onClick={() => openUrl("https://developer.spotify.com/dashboard")}>
           Abrir el Dashboard <ExternalLink className="size-3" />
         </button>

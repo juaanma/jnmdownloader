@@ -19,8 +19,27 @@ class _Limited:
 def test_spotify_rate_limit_fails_fast_with_clear_message(monkeypatch):
     """Spotify said 'retry after 23 h': the app hung on 'Leyendo link' instead of telling the user."""
     monkeypatch.setattr(spotify, "client", lambda: _Limited())
+    monkeypatch.setattr(spotify, "_embed", lambda *a: (_ for _ in ()).throw(RuntimeError("offline")))
     with pytest.raises(RuntimeError, match="23 h 6 min"):
         spotify.resolve("playlist", "abc")
+
+
+_ALBUM = {"title": "Random Access Memories", "subtitle": "Daft Punk",
+          "visualIdentity": {"image": [{"url": "small", "maxWidth": 64}, {"url": "big", "maxWidth": 640}]},
+          "trackList": [{"uri": "spotify:track:aaa", "title": "Get Lucky (Radio Edit)", "entityType": "track",
+                         "subtitle": "Daft Punk,\xa0Pharrell Williams,\xa0Nile Rodgers", "duration": 248000}]}
+
+
+def test_spotify_without_credentials_reads_public_page(monkeypatch):
+    """Other people install the app and have no Spotify keys: links must still work."""
+    monkeypatch.setattr(spotify, "_embed", lambda kind, id: _ALBUM)
+    r = spotify.resolve("album", "x")
+    (e,) = r["entries"]
+    assert r["title"] == "Random Access Memories" and r["thumbnail"] == "big"
+    assert e["source_id"] == "spotify:aaa" and e["duration"] == 248 and e["thumbnail"] == "big"
+    assert e["artist"] == "Daft Punk, Pharrell Williams, Nile Rodgers"
+    assert (e["meta"]["title"], e["meta"]["version"], e["meta"]["album"], e["meta"]["tracknumber"]) == \
+        ("Get Lucky", "Radio Edit", "Random Access Memories", 1)
 
 
 def test_spotify_client_does_not_retry_429(monkeypatch):

@@ -1,11 +1,14 @@
 """Spotify METADATA only, through the official Web API (Client Credentials). No audio, no DRM.
 
 Credentials: SPOTIPY_CLIENT_ID / SPOTIPY_CLIENT_SECRET in a .env file (the app's data folder,
-or engine/.env while developing). Never in the code.
+or engine/.env while developing). Never in the code. Without them, links are read from Spotify's
+public embed page (names, artists, durations, cover), so the app works with zero setup.
 """
 
+import json
 import os
 import re
+import urllib.request
 from pathlib import Path
 from typing import Any
 
@@ -120,9 +123,51 @@ def _enrich(sp: spotipy.Spotify, tracks: list[dict[str, Any]]) -> tuple[dict[str
     return labels, genres
 
 
+_NEXT_DATA = re.compile(r'<script id="__NEXT_DATA__" type="application/json">(.*?)</script>', re.S)
+
+
+def _embed(kind: str, id: str) -> dict[str, Any]:
+    """The entity JSON inside open.spotify.com/embed/<kind>/<id> (public, no login)."""
+    req = urllib.request.Request(f"https://open.spotify.com/embed/{kind}/{id}", headers={"User-Agent": "Mozilla/5.0"})
+    try:
+        with urllib.request.urlopen(req, timeout=20) as r:
+            html = r.read().decode("utf-8")
+        return json.loads(_NEXT_DATA.search(html).group(1))["props"]["pageProps"]["state"]["data"]["entity"]
+    except Exception as e:
+        raise RuntimeError("No se pudo leer el link de Spotify. Revisá que sea público, o cargá tus credenciales "
+                           "de Spotify en Configuración.") from e
+
+
+def resolve_public(kind: str, id: str) -> dict[str, Any]:
+    """Same result as resolve() from the embed page, shaped like Web API tracks so _entry() is reused.
+    shortcut: Spotify caps the embed at 100 tracks per playlist and gives no ISRC/label/genre; credentials lift both."""
+    e = _embed(kind, id)
+    images = [{"url": i["url"], "width": i.get("maxWidth")} for i in (e.get("visualIdentity") or {}).get("image") or []]
+    if kind == "track":
+        artists = [a["name"] for a in e.get("artists") or []]
+        album = {"images": images, "release_date": (e.get("releaseDate") or {}).get("isoString") or ""}
+        rows = [(e["id"], e["title"], artists, e.get("duration"), None)]
+        owner = ", ".join(artists)
+    else:
+        # only an album's tracks share its cover and name; a playlist's come from many albums
+        album = {"name": e["title"], "images": images, "artists": [{"name": e.get("subtitle") or ""}]} if kind == "album" else {}
+        rows = [(t["uri"].rsplit(":", 1)[-1], t["title"], (t.get("subtitle") or "").split(",\xa0"), t.get("duration"), n)
+                for n, t in enumerate(e.get("trackList") or [], 1) if t.get("entityType", "track") == "track"]
+        owner = e["title"] if kind == "artist" else e.get("subtitle") or ""
+    tracks = [{"id": tid, "name": name, "artists": [{"name": a.strip()} for a in artists if a.strip()],
+               "duration_ms": ms, "track_number": n if kind == "album" else None,
+               "external_urls": {"spotify": f"https://open.spotify.com/track/{tid}"}} for tid, name, artists, ms, n in rows]
+    thumb = max(images, key=lambda i: i.get("width") or 0)["url"] if images else None
+    return {"platform": "spotify", "kind": kind, "id": id, "title": e["title"] + (" - Top" if kind == "artist" else ""),
+            "uploader": owner, "thumbnail": thumb, "entries": [_entry(t, album, {}, {}) for t in tracks]}
+
+
 def resolve(kind: str, id: str, enrich: bool = True) -> dict[str, Any]:
     """Tracks behind a Spotify link. enrich=False skips label/genre lookups (preview: fewer API calls)."""
-    sp = client()
+    try:
+        sp = client()
+    except RuntimeError:  # no credentials: zero-setup path
+        return resolve_public(kind, id)
     try:
         if kind == "track":
             t = sp.track(id)
@@ -145,6 +190,11 @@ def resolve(kind: str, id: str, enrich: bool = True) -> dict[str, Any]:
         else:
             raise ValueError(f"Tipo de link de Spotify no soportado: {kind}")
     except spotipy.SpotifyException as e:
+        if e.http_status in (404, 429):  # rate limited, or an editorial playlist the API hides: the embed still works
+            try:
+                return resolve_public(kind, id)
+            except RuntimeError:
+                pass  # keep the API's more precise message below
         if e.http_status == 429:
             raise RuntimeError(rate_limit_message(e)) from e
         if e.http_status == 404 and kind == "playlist":
