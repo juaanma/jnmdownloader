@@ -1,6 +1,6 @@
 ﻿# Builds the Windows installer: engine (PyInstaller) + ffmpeg + deno, then Tauri's NSIS installer.
 # Usage (PowerShell, from this folder):   .\build.ps1
-# Output: app\src-tauri\target\release\bundle\nsis\Deckr_<version>_x64-setup.exe
+# Output: app\src-tauri\target\release\bundle\nsis\BEATDECK_<version>_x64-setup.exe
 $ErrorActionPreference = "Continue"  # native tools log to stderr; failures are checked with $LASTEXITCODE
 $root = $PSScriptRoot
 $engine = "$root\engine"

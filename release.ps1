@@ -22,7 +22,7 @@ if (-not $SkipBuild) {
     if ($LASTEXITCODE) { throw "El build falló" }
 }
 $nsis = "$root\app\src-tauri\target\release\bundle\nsis"
-$exe = Get-Item "$nsis\Deckr_${Version}_x64-setup.exe" -ErrorAction Stop
+$exe = Get-Item "$nsis\BEATDECK_${Version}_x64-setup.exe" -ErrorAction Stop
 $sig = Get-Content "$($exe.FullName).sig" -Raw -ErrorAction Stop
 
 # 3. latest.json: lo que la app consulta para enterarse de la actualización
@@ -46,7 +46,7 @@ Write-Host ""
 Write-Host "Listo. Ahora en GitHub:" -ForegroundColor Green
 Write-Host "  1. Abrí https://github.com/$repo/releases/new"
 Write-Host "  2. En 'Choose a tag' escribí exactamente: v$Version  (y 'Create new tag')"
-Write-Host "  3. Título: Deckr $Version"
+Write-Host "  3. Título: BEATDECK $Version"
 Write-Host "  4. Arrastrá estos 3 archivos de $out :"
 Get-ChildItem $out | ForEach-Object { Write-Host "       - $($_.Name)" }
 Write-Host "  5. Publish release"
