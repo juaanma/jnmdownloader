@@ -98,7 +98,7 @@ export default function SettingsPage() {
             <Status ok={!!info?.ffmpeg} label="ffmpeg" text={info?.ffmpeg ? "encontrado" : "no encontrado"} />
             <Status ok={!!info?.js_runtime} label="Intérprete JS para YouTube" text={info?.js_runtime ?? "no encontrado"} />
             <span className="text-zinc-500">Motor de descarga (yt-dlp): {info?.ytdlp}</span>
-            <span className="text-zinc-500">Motor Deckr {info?.version} · Python {info?.python}</span>
+            <span className="text-zinc-500">Motor BEATDECK {info?.version} · Python {info?.python}</span>
           </div>
           <UpdateButton />
         </Section>
@@ -156,7 +156,7 @@ function SpotifySection() {
   return (
     <Section title="Spotify (solo metadatos)">
       <p className="-mt-2 text-sm text-zinc-500">
-        Deckr lee nombres, ISRC, sellos y carátulas de Spotify con su API oficial y baja el audio de YouTube Music. Necesitás
+        BEATDECK lee nombres, ISRC, sellos y carátulas de Spotify con su API oficial y baja el audio de YouTube Music. Necesitás
         una app gratuita de Spotify for Developers.{" "}
         <button className="inline-flex items-center gap-1 text-accent hover:underline" onClick={() => openUrl("https://developer.spotify.com/dashboard")}>
           Abrir el Dashboard <ExternalLink className="size-3" />
@@ -175,7 +175,7 @@ function SpotifySection() {
         </Button>
         {state && <Status ok={state.ok} label="Spotify" text={state.message} />}
       </div>
-      <p className="text-xs text-zinc-500">Las claves se guardan solo en tu PC, en un archivo .env privado de Deckr.</p>
+      <p className="text-xs text-zinc-500">Las claves se guardan solo en tu PC, en un archivo .env privado de BEATDECK.</p>
     </Section>
   );
 }
@@ -226,8 +226,8 @@ function AppUpdateButton() {
     try {
       const { check } = await import("@tauri-apps/plugin-updater");
       const update = await check();
-      if (!update) return toast("Deckr está actualizado", "ok");
-      toast(`Descargando Deckr ${update.version}…`);
+      if (!update) return toast("BEATDECK está actualizado", "ok");
+      toast(`Descargando BEATDECK ${update.version}…`);
       await update.downloadAndInstall();
       const { relaunch } = await import("@tauri-apps/plugin-process");
       await relaunch();
@@ -239,7 +239,7 @@ function AppUpdateButton() {
   };
   return (
     <Button disabled={busy} onClick={run}>
-      {busy ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />} Buscar actualizaciones de Deckr
+      {busy ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />} Buscar actualizaciones de BEATDECK
     </Button>
   );
 }

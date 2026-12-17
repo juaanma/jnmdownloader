@@ -1,11 +1,12 @@
-/** Deckr logo: a vinyl record crossed by a sound wave. Same drawing as app-icon.svg. */
+/** BEATDECK logo: a vinyl record crossed by a sound wave. Same drawing as app-icon.svg. */
 export default function Logo({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 64 64" className={className} aria-hidden>
       <defs>
         <linearGradient id="deckr-g" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#8b5cf6" />
-          <stop offset="1" stopColor="#22d3ee" />
+          <stop offset="0" stopColor="#ff2a6d" />
+          <stop offset=".5" stopColor="#ff6e00" />
+          <stop offset="1" stopColor="#7b2cbf" />
         </linearGradient>
       </defs>
       <circle cx="32" cy="32" r="29" fill="url(#deckr-g)" />

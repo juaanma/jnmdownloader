@@ -52,10 +52,10 @@ export default function App() {
 
   return (
     <div className="flex h-full">
-      <aside className="flex w-60 shrink-0 flex-col border-r border-zinc-200 bg-white dark:border-zinc-800/80 dark:bg-zinc-900/60">
+      <aside className="flex w-60 shrink-0 flex-col border-r border-zinc-200 bg-white dark:border-white/[.06] dark:bg-zinc-900/40 dark:backdrop-blur-xl">
         <div className="flex items-center gap-2.5 px-5 py-6">
           <Logo className="size-8" />
-          <span className="text-lg font-semibold tracking-tight">Deckr</span>
+          <span className="text-brand font-display text-xl font-bold tracking-wide">BEATDECK</span>
         </div>
         <nav className="flex flex-1 flex-col gap-1 px-3">
           {SECTIONS.map(({ id, label, icon: Icon }) => {
@@ -68,11 +68,11 @@ export default function App() {
                 className={cx(
                   "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors duration-150",
                   active === id
-                    ? "bg-accent/15 text-accent"
+                    ? "bg-accent/12 text-zinc-900 shadow-[inset_2px_0_0_var(--color-accent)] dark:bg-gradient-to-r dark:from-accent/20 dark:to-transparent dark:text-white"
                     : "text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800/60 dark:hover:text-zinc-100",
                 )}
               >
-                <Icon className="size-4" />
+                <Icon className={cx("size-4", active === id && "text-accent")} />
                 <span className="flex-1 text-left">{label}</span>
                 {id === "queue" && badges.review && <span className="rounded-full bg-amber-500 px-1.5 text-[10px] font-bold text-white">{badges.review}</span>}
                 {count != null && <span className="text-xs tabular-nums text-zinc-400">{count}</span>}
@@ -118,7 +118,7 @@ function Toasts() {
         return (
           <div
             key={t.id}
-            className="pointer-events-auto flex animate-[toast_.2s_ease-out] items-start gap-3 rounded-xl border border-zinc-200 bg-white p-3 text-sm shadow-xl dark:border-zinc-700 dark:bg-zinc-900"
+            className="pointer-events-auto flex animate-[toast_.2s_ease-out] items-start gap-3 rounded-xl border border-zinc-200 bg-white p-3 text-sm shadow-xl dark:border-white/10 dark:bg-zinc-900/90 dark:backdrop-blur-md"
           >
             <Icon className={cx("mt-0.5 size-4 shrink-0", t.kind === "ok" ? "text-emerald-500" : t.kind === "error" ? "text-red-500" : "text-accent")} />
             <span className="break-words">{t.text}</span>

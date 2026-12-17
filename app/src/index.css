@@ -1,11 +1,33 @@
 @import "tailwindcss";
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/space-grotesk";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-sans: "Inter", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
-  --color-accent: #8b5cf6;
-  --color-accent-2: #22d3ee;
+  --font-sans: "Inter Variable", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  --font-display: "Space Grotesk Variable", "Inter Variable", system-ui, sans-serif;
+  /* BEATDECK palette: neon coral → sunset orange → deep violet */
+  --color-accent: #ff2a6d;
+  --color-accent-2: #ff6e00;
+  --color-accent-3: #7b2cbf;
+  /* Dark greys re-tinted to the brand's blue-black, so every page follows without touching it */
+  --color-zinc-950: #0b0b14;
+  --color-zinc-900: #141422;
+  --color-zinc-800: #22223a;
+  --color-zinc-700: #34344f;
+  --color-zinc-600: #55556f;
+  --color-zinc-500: #7c7c96;
+  --color-zinc-400: #a0a0b8;
+}
+
+@utility bg-brand {
+  background-image: linear-gradient(135deg, #ff2a6d 0%, #ff6e00 50%, #7b2cbf 100%);
+}
+@utility text-brand {
+  background-image: linear-gradient(135deg, #ff2a6d 0%, #ff6e00 50%, #7b2cbf 100%);
+  background-clip: text;
+  color: transparent;
 }
 
 @keyframes fade {
@@ -23,6 +45,18 @@ html, body, #root {
 
 body {
   @apply bg-zinc-100 text-zinc-900 antialiased select-none dark:bg-zinc-950 dark:text-zinc-100;
+}
+
+/* Soft brand glow behind the whole window, dark mode only */
+.dark body {
+  background-image:
+    radial-gradient(60rem 30rem at 110% -10%, rgb(123 44 191 / .16), transparent 60%),
+    radial-gradient(40rem 24rem at -10% 110%, rgb(255 42 109 / .10), transparent 60%);
+  background-attachment: fixed;
+}
+
+h1, h2 {
+  font-family: var(--font-display);
 }
 
 input, textarea, pre {

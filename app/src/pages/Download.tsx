@@ -122,7 +122,7 @@ export default function DownloadPage({ goQueue }: { goQueue: () => void }) {
     <Page title="Descargar" subtitle="Pegá links de Spotify, YouTube, YouTube Music o SoundCloud, o escribí «Artista - Título». Para listas desordenadas o pedidos, usá «Ordenar con IA».">
       <div className="mx-auto flex max-w-3xl flex-col gap-5">
         {info && !info.ffmpeg && (
-          <Banner>No se encontró ffmpeg. Instalalo con <code>winget install Gyan.FFmpeg</code> y reiniciá Deckr.</Banner>
+          <Banner>No se encontró ffmpeg. Instalalo con <code>winget install Gyan.FFmpeg</code> y reiniciá BEATDECK.</Banner>
         )}
         {needsSpotify && <Banner>Para links de Spotify cargá tus credenciales en Configuración (es gratis, tarda 2 minutos).</Banner>}
 

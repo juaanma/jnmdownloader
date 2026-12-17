@@ -16,7 +16,7 @@ export function Button({ variant = "soft", size = "md", className, ...props }: B
         size === "md" && "h-9 px-4 text-sm",
         size === "sm" && "h-7 px-2.5 text-xs",
         size === "icon" && "size-8",
-        variant === "primary" && "bg-accent text-white shadow-lg shadow-accent/20 hover:brightness-110 active:scale-[.98]",
+        variant === "primary" && "bg-brand text-white shadow-lg shadow-accent/30 hover:shadow-accent/50 hover:brightness-110 active:scale-[.98]",
         variant === "soft" && "bg-zinc-200/70 text-zinc-800 hover:bg-zinc-300/70 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700",
         variant === "ghost" && "text-zinc-500 hover:bg-zinc-200/60 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100",
         variant === "danger" && "text-red-500 hover:bg-red-500/10",
@@ -52,7 +52,7 @@ export function Switch({ checked, onChange, label }: { checked: boolean; onChang
         onClick={() => onChange(!checked)}
         className={cx(
           "relative h-5 w-9 shrink-0 rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-accent",
-          checked ? "bg-accent" : "bg-zinc-300 dark:bg-zinc-700",
+          checked ? "bg-brand" : "bg-zinc-300 dark:bg-zinc-700",
         )}
       >
         <span className={cx("absolute top-0.5 size-4 rounded-full bg-white shadow transition-all", checked ? "left-[18px]" : "left-0.5")} />
@@ -64,7 +64,7 @@ export function Switch({ checked, onChange, label }: { checked: boolean; onChang
 
 export function Card({ className, children }: { className?: string; children: ReactNode }) {
   return (
-    <div className={cx("rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-800/80 dark:bg-zinc-900/50", className)}>
+    <div className={cx("rounded-2xl border border-zinc-200 bg-white p-5 dark:border-white/[.08] dark:bg-zinc-900/60 dark:backdrop-blur-md", className)}>
       {children}
     </div>
   );
@@ -89,7 +89,7 @@ export function Progress({ value, className }: { value: number; className?: stri
       aria-valuemin={0}
       aria-valuemax={100}
     >
-      <div className="h-full rounded-full bg-gradient-to-r from-accent to-accent-2 transition-[width] duration-300" style={{ width: `${Math.min(100, value * 100)}%` }} />
+      <div className="h-full rounded-full bg-brand transition-[width] duration-300" style={{ width: `${Math.min(100, value * 100)}%` }} />
     </div>
   );
 }
@@ -99,7 +99,7 @@ export function Page({ title, subtitle, actions, children }: { title: string; su
     <div className="flex h-full flex-col">
       <header className="flex items-end justify-between gap-4 px-8 pt-8 pb-5">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+          <h1 className="text-3xl font-bold tracking-tight">{title}</h1>
           {subtitle && <p className="mt-1 text-sm text-zinc-500">{subtitle}</p>}
         </div>
         <div className="flex items-center gap-2">{actions}</div>
@@ -121,8 +121,8 @@ export function Dialog({ open, onClose, title, children, wide }: { open: boolean
       onClose={onClose}
       onClick={(e) => e.target === ref.current && onClose()}
       className={cx(
-        "m-auto rounded-2xl border border-zinc-200 bg-white p-0 text-zinc-900 shadow-2xl backdrop:bg-black/60 backdrop:backdrop-blur-sm",
-        "dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100",
+        "m-auto rounded-2xl border border-zinc-200 bg-white p-0 text-zinc-900 shadow-2xl shadow-black/50 backdrop:bg-black/60 backdrop:backdrop-blur-sm",
+        "dark:border-white/[.08] dark:bg-zinc-900 dark:text-zinc-100",
         wide ? "w-[min(860px,92vw)]" : "w-[min(520px,92vw)]",
       )}
     >
@@ -142,7 +142,7 @@ export function Dialog({ open, onClose, title, children, wide }: { open: boolean
 }
 
 export const QUALITY_STYLE: Record<string, string> = {
-  Lossless: "bg-violet-500/15 text-violet-500 dark:text-violet-300",
+  Lossless: "bg-accent-3/20 text-accent-3 dark:text-violet-300",
   Alta: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400",
   Media: "bg-amber-500/15 text-amber-600 dark:text-amber-400",
   Baja: "bg-orange-500/15 text-orange-600 dark:text-orange-400",
