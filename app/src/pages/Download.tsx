@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { open } from "@tauri-apps/plugin-dialog";
-import { AlertTriangle, Download as DownloadIcon, FileText, FolderOpen, Loader2, Music2 } from "lucide-react";
+import { AlertTriangle, Download as DownloadIcon, FileText, FolderOpen, Loader2, Music2, Sparkles } from "lucide-react";
 import { call } from "../engine";
 import { set, toast, useApp } from "../store";
 import { Button, Card, Field, Page, Select, cx, mmss } from "../ui";
@@ -33,6 +33,7 @@ export default function DownloadPage({ goQueue }: { goQueue: () => void }) {
   const [loading, setLoading] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [spotifyOk, setSpotifyOk] = useState(true);
+  const [aiBusy, setAiBusy] = useState(false);
 
   const lines = text.split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith("#"));
 
@@ -68,8 +69,11 @@ export default function DownloadPage({ goQueue }: { goQueue: () => void }) {
       else if (e.payload.type === "leave") setDragging(false);
       else if (e.payload.type === "drop") {
         setDragging(false);
+        const images = e.payload.paths.filter((p) => /\.(png|jpe?g|webp|gif)$/i.test(p));
+        for (const image of images) await askAi({ image });
         const txts = e.payload.paths.filter((p) => p.toLowerCase().endsWith(".txt"));
-        if (!txts.length) return toast("Soltá un archivo .txt con un link por línea", "error");
+        if (images.length) return;
+        if (!txts.length) return toast("Soltá un .txt con un link por línea o una captura de un tracklist", "error");
         const all = (await Promise.all(txts.map((path) => call<string[]>("read_lines", { path })))).flat();
         setText((t) => [t.trim(), ...all].filter(Boolean).join("\n"));
         toast(`${all.length} líneas cargadas`, "ok");
@@ -77,6 +81,21 @@ export default function DownloadPage({ goQueue }: { goQueue: () => void }) {
     });
     return () => void un.then((f) => f());
   }, []);
+
+  // The AI only rewrites the box: the user checks the list before downloading
+  const askAi = async (params: { text?: string; image?: string }) => {
+    setAiBusy(true);
+    try {
+      const out = await call<string[]>("ai_list", params);
+      if (!out.length) return toast("La IA no encontró temas", "error");
+      setText((t) => (params.image ? [t.trim(), ...out].filter(Boolean) : out).join("\n"));
+      toast(`La IA armó ${out.length} líneas: revisalas y tocá Descargar`, "ok");
+    } catch (e) {
+      toast((e as Error).message, "error");
+    } finally {
+      setAiBusy(false);
+    }
+  };
 
   const pickFolder = async () => {
     const dir = await open({ directory: true, defaultPath: folder ?? config?.output_dir });
@@ -100,7 +119,7 @@ export default function DownloadPage({ goQueue }: { goQueue: () => void }) {
   const info = engine.state === "ok" ? engine.info : null;
 
   return (
-    <Page title="Descargar" subtitle="Pegá links de Spotify, YouTube, YouTube Music o SoundCloud, o escribí «Artista - Título».">
+    <Page title="Descargar" subtitle="Pegá links de Spotify, YouTube, YouTube Music o SoundCloud, o escribí «Artista - Título». Para listas desordenadas o pedidos, usá «Ordenar con IA».">
       <div className="mx-auto flex max-w-3xl flex-col gap-5">
         {info && !info.ffmpeg && (
           <Banner>No se encontró ffmpeg. Instalalo con <code>winget install Gyan.FFmpeg</code> y reiniciá Deckr.</Banner>
@@ -121,7 +140,7 @@ export default function DownloadPage({ goQueue }: { goQueue: () => void }) {
             className="h-40 w-full resize-none rounded-xl border border-zinc-300 bg-white p-4 font-mono text-sm outline-none transition-colors placeholder:text-zinc-400 focus:border-accent focus:ring-4 focus:ring-accent/15 dark:border-zinc-700/80 dark:bg-zinc-900 dark:placeholder:text-zinc-600"
           />
           <div className="pointer-events-none absolute right-4 bottom-3 flex items-center gap-1.5 text-xs text-zinc-500">
-            <FileText className="size-3.5" /> Arrastrá un .txt con un link por línea
+            <FileText className="size-3.5" /> Arrastrá un .txt o una captura de un tracklist
           </div>
         </div>
 
@@ -192,7 +211,11 @@ export default function DownloadPage({ goQueue }: { goQueue: () => void }) {
           </p>
         )}
 
-        <div className="flex justify-end">
+        <div className="flex justify-end gap-3">
+          <Button disabled={!text.trim() || aiBusy || engine.state !== "ok"} onClick={() => askAi({ text })} className="h-11 px-5"
+            title="Convierte texto desordenado, un pedido («20 temas de tech house estilo Fisher») o un tracklist en una lista para bajar">
+            {aiBusy ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />} Ordenar con IA
+          </Button>
           <Button variant="primary" disabled={!lines.length || engine.state !== "ok"} onClick={start} className="h-11 px-6">
             <DownloadIcon className="size-4" /> Descargar{lines.length > 1 ? ` (${lines.length})` : preview?.count && preview.count > 1 ? ` ${preview.count} temas` : ""}
           </Button>

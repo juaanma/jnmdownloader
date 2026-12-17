@@ -57,6 +57,7 @@ export default function SettingsPage() {
         </Section>
 
         <SpotifySection />
+        <AiSection />
 
         <Section title="Análisis">
           <div className="grid grid-cols-2 gap-4">
@@ -175,6 +176,45 @@ function SpotifySection() {
         {state && <Status ok={state.ok} label="Spotify" text={state.message} />}
       </div>
       <p className="text-xs text-zinc-500">Las claves se guardan solo en tu PC, en un archivo .env privado de Deckr.</p>
+    </Section>
+  );
+}
+
+function AiSection() {
+  const [key, setKey] = useState("");
+  const [state, setState] = useState<{ ok: boolean; message: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    call<{ configured: boolean }>("ai_status").then((r) => r.configured && setState({ ok: true, message: "Clave cargada" }));
+  }, []);
+  const run = async (method: string, params = {}) => {
+    setBusy(true);
+    try {
+      setState(await call<{ ok: boolean; message: string }>(method, params));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Section title="IA (listas, pedidos y capturas)">
+      <p className="-mt-2 text-sm text-zinc-500">
+        Con «Ordenar con IA» en Descargar, Claude convierte tracklists desordenados, pedidos («20 temas de tech house estilo Fisher») o
+        capturas de pantalla en una lista para bajar. Necesitás una clave de API de Anthropic (se paga por uso, centavos por lista).{" "}
+        <button className="inline-flex items-center gap-1 text-accent hover:underline" onClick={() => openUrl("https://console.anthropic.com/settings/keys")}>
+          Crear clave <ExternalLink className="size-3" />
+        </button>
+      </p>
+      <Field label="Clave de API"><Input type="password" value={key} onChange={(e) => setKey(e.target.value)} placeholder="sk-ant-…" /></Field>
+      <div className="flex items-center gap-3">
+        <Button variant="primary" disabled={busy || !key} onClick={() => run("ai_save", { key }).then(() => setKey(""))}>
+          Guardar y probar
+        </Button>
+        <Button disabled={busy} onClick={() => run("ai_test")}>
+          {busy && <Loader2 className="size-4 animate-spin" />} Probar conexión
+        </Button>
+        {state && <Status ok={state.ok} label="IA" text={state.message} />}
+      </div>
+      <p className="text-xs text-zinc-500">La clave se guarda solo en tu PC, en el mismo archivo .env privado que las de Spotify.</p>
     </Section>
   );
 }

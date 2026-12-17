@@ -145,6 +145,31 @@ def spotify_status() -> dict[str, bool]:
         return {"configured": False}
 
 
+def ai_list(text: str = "", image: str | None = None) -> list[str]:
+    from .core import ai
+    return ai.make_list(text, image)
+
+
+def ai_save(key: str) -> dict[str, Any]:
+    from .core import ai
+    ai.save_key(key)
+    return ai.test_connection()
+
+
+def ai_test() -> dict[str, Any]:
+    from .core import ai
+    return ai.test_connection()
+
+
+def ai_status() -> dict[str, bool]:
+    from .core import ai
+    try:
+        ai.client()
+        return {"configured": True}
+    except RuntimeError:
+        return {"configured": False}
+
+
 YTDLP_ZIP = "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp"
 
 
@@ -186,6 +211,7 @@ METHODS: dict[str, Callable[..., Any]] = {
     "export_preview": export_preview, "export_save": export_save,
     "get_config": config.load, "set_config": lambda changes: config.save(changes),
     "spotify_save": spotify_save, "spotify_test": spotify_test, "spotify_status": spotify_status,
+    "ai_list": ai_list, "ai_save": ai_save, "ai_status": ai_status, "ai_test": ai_test,
     "update_ytdlp": update_ytdlp,
 }
 
