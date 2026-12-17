@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { getVersion } from "@tauri-apps/api/app";
 import { Activity, CheckCircle2, Download, FileOutput, Info, Library, ListOrdered, Settings, XCircle, type LucideIcon } from "lucide-react";
 import { useApp } from "./store";
 import { cx } from "./ui";
@@ -93,9 +94,12 @@ export default function App() {
 
 function EngineBadge() {
   const status = useApp((s) => s.engine);
+  const [version, setVersion] = useState("");
+  // the app's version (tauri.conf.json, set by release.ps1), not the engine's, so it changes with each update
+  useEffect(() => void getVersion().then(setVersion), []);
   const [dot, text] =
     status.state === "ok"
-      ? ["bg-emerald-500", `Motor v${status.info.version}`]
+      ? ["bg-emerald-500", `Actualización v${version}`]
       : status.state === "error"
         ? ["bg-red-500", status.message]
         : ["bg-amber-500 animate-pulse", "Conectando con el motor…"];
