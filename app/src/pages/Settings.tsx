@@ -47,6 +47,12 @@ export default function SettingsPage() {
               <option value="flat">Todo en la misma carpeta</option>
             </Select>
           </Field>
+          <Field label="Cookies de YouTube" hint="Si YouTube pide «confirmar que no sos un bot», elegí el navegador donde tenés YouTube abierto con tu cuenta. Firefox es el más confiable; con Chrome/Edge cerralos antes de descargar.">
+            <Select value={config.cookies_browser} onChange={(e) => save({ cookies_browser: e.target.value })}>
+              <option value="">No usar cookies</option>
+              {["firefox", "chrome", "edge", "brave", "opera", "vivaldi"].map((b) => <option key={b} value={b}>{b[0].toUpperCase() + b.slice(1)}</option>)}
+            </Select>
+          </Field>
           <Switch checked={config.write_m3u8} onChange={(v) => save({ write_m3u8: v })} label="Crear un .m3u8 por playlist, en el orden original" />
         </Section>
 

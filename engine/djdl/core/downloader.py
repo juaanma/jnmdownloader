@@ -52,6 +52,10 @@ _ERRORS = [  # (text in yt-dlp's error, message for the user, permanent = no poi
     ("members-only", "Solo para miembros del canal", True),
     ("http error 404", "No encontrado (404)", True),
     ("playlist does not exist", "La playlist no existe o es privada", True),
+    ("not a bot", "YouTube pide verificar que no sos un bot. En Ajustes → Descarga elegí el navegador "
+     "donde tenés YouTube abierto («Cookies de YouTube») y reintentá", True),
+    ("could not copy chrome cookie database", "No se pudieron leer las cookies: cerrá el navegador por completo y reintentá", True),
+    ("failed to decrypt", "Ese navegador no deja leer sus cookies. Probá con Firefox", True),
     ("unsupported url", "Ese link no es de una plataforma soportada", True),
     ("http error 403", "Acceso denegado (403). Probá actualizar el motor de descarga", False),
     ("http error 429", "La plataforma limitó las descargas (429); reintentando más tarde", False),

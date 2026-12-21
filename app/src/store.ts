@@ -27,7 +27,7 @@ export type Track = {
 
 export type Config = {
   output_dir: string; format: string; workers: number; filename_template: string; organize: string;
-  write_m3u8: boolean; match_threshold: number; bpm_min: number; bpm_max: number; write_analysis_tags: boolean;
+  write_m3u8: boolean; cookies_browser: string; match_threshold: number; bpm_min: number; bpm_max: number; write_analysis_tags: boolean;
   normalize: boolean; normalize_target_lufs: number; export_fields: string[]; language: string; theme: string;
 };
 

@@ -17,6 +17,9 @@ filename_template: "{artist} - {title} ({version})"
 organize: playlist
 # Crear un .m3u8 por playlist descargada, en el orden original.
 write_m3u8: true
+# Navegador del que tomar las cookies de YouTube (firefox, chrome, edge, brave, opera…).
+# Vacío = sin cookies. Hace falta si YouTube pide "Sign in to confirm you're not a bot".
+cookies_browser: ""
 
 # --- Matching Spotify -> YouTube ---
 # Puntaje mínimo (0-100) para descargar automáticamente. Debajo de esto, el tema queda "para revisar".

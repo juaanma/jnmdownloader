@@ -44,8 +44,10 @@ def detect(text: str) -> dict[str, str]:
 
 def ydl_opts(**extra: Any) -> dict[str, Any]:
     """Base yt-dlp options shared by preview, search and download."""
+    browser = config.load().get("cookies_browser")
     return {"quiet": True, "no_warnings": True, "noprogress": True, "js_runtimes": config.js_runtimes(),
-            "ffmpeg_location": config.find_tool("ffmpeg"), **extra}
+            "ffmpeg_location": config.find_tool("ffmpeg"),
+            **({"cookiesfrombrowser": (browser,)} if browser else {}), **extra}
 
 
 def _best_thumb(info: dict[str, Any]) -> str | None:
