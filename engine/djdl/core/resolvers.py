@@ -5,6 +5,7 @@ Every track becomes an "entry": {source_id, url, title, artist, duration, thumbn
 """
 
 import copy
+import logging
 import re
 import time
 from typing import Any
@@ -13,6 +14,8 @@ from urllib.parse import parse_qs, urlparse
 import yt_dlp
 
 from .. import config
+
+log = logging.getLogger(__name__)
 
 
 def detect(text: str) -> dict[str, str]:
@@ -45,9 +48,29 @@ def detect(text: str) -> dict[str, str]:
 def ydl_opts(**extra: Any) -> dict[str, Any]:
     """Base yt-dlp options shared by preview, search and download."""
     browser = config.load().get("cookies_browser")
+    if browser and not _cookies_readable(browser):
+        browser = ""
     return {"quiet": True, "no_warnings": True, "noprogress": True, "js_runtimes": config.js_runtimes(),
             "ffmpeg_location": config.find_tool("ffmpeg"),
             **({"cookiesfrombrowser": (browser,)} if browser else {}), **extra}
+
+
+_cookie_check: dict[str, tuple[bool, float]] = {}
+
+
+def _cookies_readable(browser: str) -> bool:
+    """Unreadable cookies (Chrome/Edge open) made every download fail: then go on without them.
+    Checked again after a minute, in case the browser was closed."""
+    ok, at = _cookie_check.get(browser, (False, 0.0))
+    if time.monotonic() - at > 60:
+        try:
+            yt_dlp.cookies.extract_cookies_from_browser(browser)
+            ok = True
+        except Exception as e:
+            log.warning("No se pudieron leer las cookies de %s, se sigue sin cookies: %s", browser, e)
+            ok = False
+        _cookie_check[browser] = (ok, time.monotonic())
+    return ok
 
 
 def _best_thumb(info: dict[str, Any]) -> str | None:

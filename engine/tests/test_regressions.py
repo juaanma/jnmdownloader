@@ -112,3 +112,14 @@ def test_m3u8_with_files_on_another_drive(tmp_path, monkeypatch):
     m._batch_check(batch)
     m3u = Path(tmp_path) / "Lista" / "Lista.m3u8"
     assert "C:\\Musica\\A - T.mp3" in m3u.read_text("utf-8")
+
+
+def test_unreadable_cookies_do_not_block_downloads(monkeypatch):
+    """With Edge open, 'Could not copy Chrome cookie database' made every download fail."""
+    from djdl.core import resolvers
+    def locked(browser):
+        raise Exception("Could not copy Chrome cookie database")
+    monkeypatch.setattr(resolvers.yt_dlp.cookies, "extract_cookies_from_browser", locked)
+    monkeypatch.setattr(resolvers.config, "load", lambda: {"cookies_browser": "edge"})
+    resolvers._cookie_check.clear()
+    assert "cookiesfrombrowser" not in resolvers.ydl_opts()
