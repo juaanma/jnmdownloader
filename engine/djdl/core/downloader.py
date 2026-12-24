@@ -281,7 +281,9 @@ class Manager:
                 except Exception as e:
                     msg, permanent = friendly(e)
                     log.warning("Job %s intento %d: %s", job.entry["source_id"], attempt + 1, e)
-                    if permanent and job.entry.get("query"):  # matched video unusable: next candidate
+                    # bot check / cookie errors block every video, so another candidate would fail the same way
+                    session = "bot" in msg or "cookies" in msg
+                    if permanent and job.entry.get("query") and not session:  # matched video unusable: next candidate
                         self._update(job, status="searching", error=f"{msg}: probando otro candidato")
                         continue
                     if permanent or attempt == 3:

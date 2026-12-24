@@ -80,6 +80,25 @@ def test_unusable_match_tries_next_candidate_then_review(tmp_path, monkeypatch):
     assert job.status == "review"
 
 
+
+def test_bot_check_does_not_try_other_candidates(tmp_path, monkeypatch):
+    """'Not a bot' blocks every video: trying each candidate only made the error take minutes."""
+    class Bot(_AgeRestricted):
+        def extract_info(self, url, download=False):
+            _AgeRestricted.calls.append(url)
+            raise Exception("ERROR: [youtube] x: Sign in to confirm you're not a bot. Use --cookies-from-browser")
+    _AgeRestricted.calls = []
+    monkeypatch.setattr(downloader.yt_dlp, "YoutubeDL", Bot)
+    m = downloader.Manager(lambda *a: None, DB(tmp_path / "db.sqlite"))
+    batch = downloader.Batch("b", "Lista", "playlist", tmp_path, {**downloader.config.load(), "match_threshold": 75})
+    job = downloader.Job("j", 1, {"source_id": "spotify:1", "title": "Song", "artist": "A", "query": "A Song",
+                                  "url": None, "meta": {}}, batch)
+    job.candidates = [{"url": "u1", "score": 95}, {"url": "u2", "score": 80}]
+    batch.jobs.append(job)
+    m._run(job)
+    assert _AgeRestricted.calls == ["u1"]
+    assert job.status == "error" and "Cookies de YouTube" in job.error
+
 def test_m3u8_with_files_on_another_drive(tmp_path, monkeypatch):
     """Cancelling crashed with 'path is on mount C:, start on mount D:' while writing the .m3u8."""
     def relpath(*a):
